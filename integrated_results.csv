@@ -1,0 +1,6 @@
+scenario,service_life_yr,embodied_co2_kg_m2,maintenance_co2_kg_m2,total_co2_kg_m2,gwp_annual_kg_co2_m2_yr,initial_cost_gbp_m2,pv_maintenance_gbp_m2,pv_eol_gbp_m2,total_npv_gbp_m2
+Baseline (CEM I),70.0,214200.0,28.0,214228.0,3060.4,840.0,120.44,13.5,973.94
+Fly Ash 30%,86.1,122220.0,27.55,122247.55,1419.8322,865.2,109.48,7.76,982.44
+GGBS 40%,88.9,73281.6,28.45,73310.05,824.635,873.6,109.48,7.05,990.13
+Silica Fume 10%,105.4,193132.8,29.51,193162.31,1832.6595,1010.0,141.44,3.99,1155.44
+Optimised Design,150.0,73281.6,42.0,73323.6,488.824,998.4,144.94,0.86,1144.21

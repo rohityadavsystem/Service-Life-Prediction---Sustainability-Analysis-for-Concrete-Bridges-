@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bridge Service Life Predictor — LCA & LCC</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap');
+  :root{--concrete:#c8c0b4;--rebar:#2d3a4a;--rust:#b84b2b;--green:#2d7a4a;--sky:#4a8fad;--sand:#f5f0e8;--charcoal:#1a2230;--muted:#8a8e96;--border:rgba(200,192,180,.35);--card:#fff}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Space Grotesk',sans-serif;background:var(--charcoal);color:var(--rebar);min-height:100vh}
+  header{background:var(--charcoal);border-bottom:2px solid var(--rust);padding:20px 36px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+  .logo{font-family:'Space Mono',monospace;font-size:12px;letter-spacing:2px;color:var(--concrete);text-transform:uppercase;white-space:nowrap}.logo span{color:var(--rust)}
+  header h1{font-size:17px;font-weight:600;color:#fff;text-align:center;line-height:1.4}
+  .badge{font-family:'Space Mono',monospace;font-size:10px;color:var(--concrete);background:rgba(255,255,255,.06);border:1px solid var(--border);padding:4px 12px;border-radius:20px;white-space:nowrap}.badge strong{color:#8fdc6a}
+  .wrap{max-width:1420px;margin:0 auto;padding:28px 28px 60px;display:grid;grid-template-columns:370px 1fr;gap:22px}
+  .card{background:var(--card);border-radius:4px;border-top:3px solid var(--rust);padding:22px 24px}
+  .card.g{border-top-color:var(--green)}.card.s{border-top-color:var(--sky)}.card.o{border-top-color:#c09030}
+  .ct{font-family:'Space Mono',monospace;font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:16px}
+  .fg{display:grid;gap:13px}
+  label{display:block;font-size:11px;font-weight:600;color:var(--rebar);margin-bottom:4px}
+  select{width:100%;appearance:none;background:var(--sand);border:1px solid var(--concrete);border-radius:3px;padding:8px 10px;font-family:'Space Grotesk',sans-serif;font-size:13px;color:var(--rebar);cursor:pointer}
+  select:focus{outline:2px solid var(--sky)}
+  input[type=range]{width:100%;-webkit-appearance:none;height:4px;border-radius:2px;background:linear-gradient(to right,var(--rust) 0%,var(--rust) var(--pct,50%),var(--concrete) var(--pct,50%));cursor:pointer;margin-top:6px}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;background:var(--rust);border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+  .sv{font-family:'Space Mono',monospace;font-size:12px;font-weight:700;color:var(--rust)}
+  .rg{display:grid;grid-column:2;grid-template-columns:1fr 1fr 1fr;gap:14px}
+  .kpi{background:var(--card);border-radius:4px;border-top:3px solid var(--concrete);padding:18px 20px}
+  .kpi.p{border-top-color:var(--rust)}.kpi.e{border-top-color:var(--green)}.kpi.c{border-top-color:#c09030}
+  .kl{font-family:'Space Mono',monospace;font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+  .kv{font-size:34px;font-weight:700;line-height:1;color:var(--charcoal)}
+  .ku{font-size:11px;color:var(--muted);margin-top:3px}
+  .kb{margin-top:8px;height:4px;background:#eee;border-radius:2px;overflow:hidden}
+  .kbf{height:100%;border-radius:2px;background:var(--rust);transition:width .5s ease}
+  .kpi.e .kbf{background:var(--green)}.kpi.c .kbf{background:#c09030}
+  .ca{grid-column:2;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .cc{background:var(--card);border-radius:4px;border-top:3px solid var(--sky);padding:18px 20px}
+  .cc.g{border-top-color:var(--green)}.cc.o{border-top-color:#c09030}.cc.full{grid-column:1/-1}
+  .cht{font-family:'Space Mono',monospace;font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
+  .bg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+  .bi{text-align:center}.bv{font-size:18px;font-weight:700;color:var(--charcoal)}.bl{font-size:9px;color:var(--muted);margin-top:2px}
+  .fr{display:flex;align-items:center;gap:9px;margin-bottom:9px}
+  .fn{font-size:11px;min-width:185px;color:var(--rebar)}
+  .fb{flex:1;height:7px;background:#eee;border-radius:3px;overflow:hidden}
+  .ff{height:100%;border-radius:3px;background:var(--sky)}
+  .fp{font-family:'Space Mono',monospace;font-size:10px;color:var(--rust);min-width:36px;text-align:right}
+  .sc{grid-column:2}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th{font-family:'Space Mono',monospace;font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);text-align:left;padding:7px 9px;border-bottom:2px solid var(--border)}
+  td{padding:8px 9px;border-bottom:1px solid var(--border)}
+  tr:hover td{background:#faf8f5}.best-row td{background:#f0f8f0!important;font-weight:600}
+  .pill{display:inline-block;padding:2px 7px;border-radius:10px;font-size:10px;font-weight:600}
+  .pg{background:#d4edda;color:#1a5c2e}.pr{background:#fde8e2;color:#7a2010}.po{background:#fef3cd;color:#6b4c00}
+  .blabel{font-size:9px;fill:var(--muted);font-family:'Space Grotesk',sans-serif}
+  .bval{font-size:9px;fill:var(--rebar);font-family:'Space Mono',sans-serif;font-weight:700}
+  .fp-panel{grid-row:1/5}
+  @media(max-width:1100px){.wrap{grid-template-columns:1fr}.fp-panel{grid-row:auto}.rg,.ca,.sc{grid-column:1}.rg{grid-template-columns:1fr 1fr 1fr}}
+  @media(max-width:650px){.wrap{padding:14px;gap:14px}.rg{grid-template-columns:1fr}.ca{grid-template-columns:1fr}header{flex-direction:column;text-align:center}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Concrete Bridge<span>///</span>Analytics</div>
+  <h1>AI-Enabled Service Life Prediction<br><span style="font-size:13px;font-weight:400;color:var(--concrete)">LCA &amp; LCC Integration — Objectives 2 &amp; 3</span></h1>
+  <div class="badge">Best Model: <strong>Gradient Boosting</strong> &nbsp;R²=0.8956</div>
+</header>
+
+<div class="wrap">
+
+<!-- ── FORM PANEL ── -->
+<div class="card fp-panel">
+  <div class="ct">// Design Parameters — Live Predictor</div>
+  <div class="fg">
+    <div><label>Cement Type</label>
+      <select id="cement_type" onchange="predict()">
+        <option value="CEM I">CEM I — Portland (high CO₂)</option>
+        <option value="CEM II/A-V">CEM II/A-V — Portland + Fly Ash</option>
+        <option value="CEM III/A">CEM III/A — Blast-Furnace Slag</option>
+        <option value="CEM IV/B">CEM IV/B — Pozzolanic (low CO₂)</option>
+      </select></div>
+    <div><label>SCM Type</label>
+      <select id="scm_type" onchange="predict()">
+        <option value="None">None</option>
+        <option value="Fly Ash">Fly Ash</option>
+        <option value="GGBS">GGBS (Ground Slag)</option>
+        <option value="Silica Fume">Silica Fume</option>
+        <option value="Metakaolin">Metakaolin</option>
+      </select></div>
+    <div><label>SCM % &nbsp;<span class="sv" id="l_scm">0%</span></label>
+      <input type="range" id="scm_percentage" min="0" max="50" value="0" step="5" oninput="su(this,'l_scm','%');predict()"></div>
+    <div><label>w/c Ratio &nbsp;<span class="sv" id="l_wc">0.50</span></label>
+      <input type="range" id="wc_ratio" min="0.30" max="0.60" value="0.50" step="0.01" oninput="su(this,'l_wc','');predict()"></div>
+    <div><label>Compressive Strength &nbsp;<span class="sv" id="l_cs">35 MPa</span></label>
+      <input type="range" id="compressive_strength_mpa" min="25" max="70" value="35" step="1" oninput="su(this,'l_cs',' MPa');predict()"></div>
+    <div><label>Cover Depth &nbsp;<span class="sv" id="l_cd">40 mm</span></label>
+      <input type="range" id="cover_depth_mm" min="25" max="75" value="40" step="5" oninput="su(this,'l_cd',' mm');predict()"></div>
+    <div><label>Exposure Class</label>
+      <select id="exposure_class" onchange="predict()">
+        <option value="XC1">XC1 — Dry or permanently wet</option>
+        <option value="XC2">XC2 — Wet, rarely dry</option>
+        <option value="XC3" selected>XC3 — Moderate humidity</option>
+        <option value="XC4">XC4 — Cyclic wet and dry</option>
+        <option value="XD1">XD1 — Chloride (airborne)</option>
+        <option value="XD2">XD2 — Wet, chloride</option>
+        <option value="XS1">XS1 — Airborne sea salt</option>
+        <option value="XS3">XS3 — Tidal/splash (severe)</option>
+      </select></div>
+    <div><label>Location</label>
+      <select id="location_type" onchange="predict()">
+        <option value="Urban" selected>Urban</option><option value="Rural">Rural</option>
+        <option value="Coastal">Coastal</option><option value="Industrial">Industrial</option>
+        <option value="Alpine">Alpine</option>
+      </select></div>
+    <div><label>Maintenance Strategy</label>
+      <select id="maintenance_strategy" onchange="predict()">
+        <option value="None">None</option>
+        <option value="Reactive" selected>Reactive</option>
+        <option value="Preventive">Preventive</option>
+        <option value="Scheduled">Scheduled (optimal)</option>
+      </select></div>
+    <div><label>Avg Temperature &nbsp;<span class="sv" id="l_tmp">12°C</span></label>
+      <input type="range" id="avg_temp_celsius" min="5" max="30" value="12" step="1" oninput="su(this,'l_tmp','°C');predict()"></div>
+    <div><label>Relative Humidity &nbsp;<span class="sv" id="l_rh">70%</span></label>
+      <input type="range" id="avg_rh_percent" min="50" max="90" value="70" step="5" oninput="su(this,'l_rh','%');predict()"></div>
+    <div><label>Freeze-Thaw Cycles/yr &nbsp;<span class="sv" id="l_ft">20</span></label>
+      <input type="range" id="freeze_thaw_cycles_pa" min="0" max="80" value="20" step="5" oninput="su(this,'l_ft','');predict()"></div>
+  </div>
+  <div style="margin-top:14px;font-family:'Space Mono',monospace;font-size:10px;color:#2d7a4a">● Physics-informed model — live</div>
+</div>
+
+<!-- ── KPIs ── -->
+<div class="rg">
+  <div class="kpi p"><div class="kl">// Predicted Service Life</div>
+    <div class="kv" id="kpi_sl">—</div><div class="ku">years</div>
+    <div class="kb"><div class="kbf" id="bar_sl" style="width:0%"></div></div></div>
+  <div class="kpi e"><div class="kl">// Annual GWP (LCA)</div>
+    <div class="kv" id="kpi_gwp">—</div><div class="ku">kg CO₂-eq / m² / yr</div>
+    <div class="kb"><div class="kbf" id="bar_gwp" style="width:0%"></div></div></div>
+  <div class="kpi c"><div class="kl">// Lifecycle NPV (LCC)</div>
+    <div class="kv" id="kpi_npv">—</div><div class="ku">£ / m²</div>
+    <div class="kb"><div class="kbf" id="bar_npv" style="width:0%"></div></div></div>
+</div>
+
+<!-- ── CHARTS ── -->
+<div class="ca">
+
+  <!-- LCA -->
+  <div class="cc g">
+    <div class="cht">// LCA Carbon Breakdown</div>
+    <div class="bg">
+      <div class="bi"><div class="bv" id="la_emb">—</div><div class="bl">Embodied CO₂ (kg/m²)</div></div>
+      <div class="bi"><div class="bv" id="la_mn">—</div><div class="bl">Maintenance CO₂ (kg/m²)</div></div>
+      <div class="bi"><div class="bv" id="la_tot">—</div><div class="bl">Total CO₂ (kg/m²)</div></div>
+      <div class="bi"><div class="bv" id="la_ann">—</div><div class="bl">Annual GWP (kg CO₂/m²/yr)</div></div>
+    </div>
+    <svg viewBox="0 0 300 100" style="width:100%;margin-top:12px;overflow:visible">
+      <text x="10" y="10" class="blabel">Embodied</text>
+      <rect id="b_emb" x="10" y="14" width="0" height="22" fill="#2d7a4a" rx="2"/>
+      <text id="t_emb" x="14" y="30" class="bval" fill="white"></text>
+      <text x="10" y="52" class="blabel">Maintenance</text>
+      <rect id="b_mn" x="10" y="56" width="0" height="22" fill="#7abf9a" rx="2"/>
+      <text id="t_mn" x="14" y="72" class="bval" fill="white"></text>
+    </svg>
+  </div>
+
+  <!-- LCC -->
+  <div class="cc o">
+    <div class="cht">// LCC Cost Breakdown (NPV £/m²)</div>
+    <div class="bg">
+      <div class="bi"><div class="bv" id="lc_ini">—</div><div class="bl">Initial (£/m²)</div></div>
+      <div class="bi"><div class="bv" id="lc_mn">—</div><div class="bl">PV Maintenance (£/m²)</div></div>
+      <div class="bi"><div class="bv" id="lc_eol">—</div><div class="bl">PV End-of-Life (£/m²)</div></div>
+      <div class="bi"><div class="bv" id="lc_tot">—</div><div class="bl">Total NPV (£/m²)</div></div>
+    </div>
+    <svg viewBox="0 0 300 130" style="width:100%;margin-top:12px;overflow:visible">
+      <text x="10" y="10" class="blabel">Initial Construction</text>
+      <rect id="b_ini" x="10" y="14" width="0" height="22" fill="#c09030" rx="2"/>
+      <text id="t_ini" x="14" y="30" class="bval" fill="white"></text>
+      <text x="10" y="52" class="blabel">PV Maintenance</text>
+      <rect id="b_lmn" x="10" y="56" width="0" height="22" fill="#d4aa60" rx="2"/>
+      <text id="t_lmn" x="14" y="72" class="bval" fill="white"></text>
+      <text x="10" y="93" class="blabel">PV End-of-Life</text>
+      <rect id="b_eol" x="10" y="97" width="0" height="22" fill="#e8cc90" rx="2"/>
+      <text id="t_eol" x="14" y="113" class="bval" fill="#6b4c00"></text>
+    </svg>
+  </div>
+
+  <!-- Feature Importance -->
+  <div class="cc">
+    <div class="cht">// Top Feature Importances — Gradient Boosting</div>
+    <div class="fr"><span class="fn">cover_depth_mm</span><div class="fb"><div class="ff" style="width:100%"></div></div><span class="fp">37.98%</span></div>
+    <div class="fr"><span class="fn">exposure_class</span><div class="fb"><div class="ff" style="width:92.3%"></div></div><span class="fp">35.07%</span></div>
+    <div class="fr"><span class="fn">wc_ratio</span><div class="fb"><div class="ff" style="width:31.7%"></div></div><span class="fp">12.03%</span></div>
+    <div class="fr"><span class="fn">maintenance_strategy</span><div class="fb"><div class="ff" style="width:13.9%"></div></div><span class="fp">5.29%</span></div>
+    <div class="fr"><span class="fn">freeze_thaw_cycles_pa</span><div class="fb"><div class="ff" style="width:4.3%"></div></div><span class="fp">1.65%</span></div>
+    <div class="fr"><span class="fn">avg_temp_celsius</span><div class="fb"><div class="ff" style="width:3.1%"></div></div><span class="fp">1.18%</span></div>
+    <div class="fr"><span class="fn">scm_percentage</span><div class="fb"><div class="ff" style="width:2.7%"></div></div><span class="fp">1.03%</span></div>
+    <div class="fr"><span class="fn">compressive_strength_mpa</span><div class="fb"><div class="ff" style="width:2.1%"></div></div><span class="fp">0.80%</span></div>
+  </div>
+
+  <!-- Model Metrics -->
+  <div class="cc">
+    <div class="cht">// Model Performance Comparison</div>
+    <table>
+      <thead><tr><th>Model</th><th>CV-R²</th><th>MAE yr</th><th>RMSE yr</th><th>R²</th></tr></thead>
+      <tbody>
+        <tr><td>Random Forest</td><td>0.8023</td><td>14.40</td><td>17.78</td><td>0.8220</td></tr>
+        <tr><td>XGBoost</td><td>0.8431</td><td>12.15</td><td>14.77</td><td>0.8772</td></tr>
+        <tr class="best-row"><td>★ Gradient Boosting</td><td>0.8575</td><td>10.72</td><td>13.61</td><td>0.8956</td></tr>
+      </tbody>
+    </table>
+    <div style="font-size:10px;color:var(--muted);margin-top:10px">5-fold CV · 500 bridge records · 80/20 train-test · 14 features</div>
+  </div>
+
+</div><!-- /ca -->
+
+<!-- ── SCENARIO TABLE ── -->
+<div class="card s sc">
+  <div class="ct">// Design Scenario Comparison — ML-Integrated LCA & LCC</div>
+  <table>
+    <thead><tr>
+      <th>Scenario</th><th>Service Life</th><th>Annual GWP<br>kg CO₂/m²/yr</th>
+      <th>Total CO₂<br>kg/m²</th><th>NPV £/m²</th><th>GWP</th><th>Cost</th>
+    </tr></thead>
+    <tbody>
+      <tr>
+        <td><strong>Baseline (CEM I)</strong><br><small style="color:var(--muted);font-size:10px">w/c 0.50, cover 40mm, Reactive maint.</small></td>
+        <td>70 yr</td><td>3,060.4</td><td>214,228</td><td>£974</td>
+        <td><span class="pill pr">High</span></td><td><span class="pill pg">Low</span></td>
+      </tr>
+      <tr>
+        <td><strong>Fly Ash 30%</strong><br><small style="color:var(--muted);font-size:10px">CEM II/A-V, Preventive maint.</small></td>
+        <td>86 yr</td><td>1,419.8</td><td>122,248</td><td>£982</td>
+        <td><span class="pill po">Medium</span></td><td><span class="pill pg">Low</span></td>
+      </tr>
+      <tr>
+        <td><strong>GGBS 40%</strong><br><small style="color:var(--muted);font-size:10px">CEM III/A, Preventive maint.</small></td>
+        <td>89 yr</td><td>824.6</td><td>73,310</td><td>£990</td>
+        <td><span class="pill pg">Low</span></td><td><span class="pill pg">Low</span></td>
+      </tr>
+      <tr>
+        <td><strong>Silica Fume 10%</strong><br><small style="color:var(--muted);font-size:10px">w/c 0.38, 55 MPa, Scheduled maint.</small></td>
+        <td>105 yr</td><td>1,832.7</td><td>193,162</td><td>£1,155</td>
+        <td><span class="pill po">Medium</span></td><td><span class="pill po">Medium</span></td>
+      </tr>
+      <tr class="best-row">
+        <td><strong>★ Optimised Design</strong><br><small style="color:#1a5c2e;font-size:10px">CEM III/A + GGBS 40%, w/c 0.38, cover 60mm, Scheduled</small></td>
+        <td><strong>150 yr</strong></td><td><strong>488.8</strong></td><td>73,324</td><td>£1,144</td>
+        <td><span class="pill pg">Lowest</span></td><td><span class="pill po">Medium</span></td>
+      </tr>
+    </tbody>
+  </table>
+  <div style="margin-top:14px;font-size:10px;color:var(--muted)">
+    Values per m² bridge deck area &nbsp;·&nbsp; Discount rate 3.5% (UK Treasury Green Book) &nbsp;·&nbsp; LCA per EN 15978 &nbsp;·&nbsp; Pareto analysis across 300 random designs confirms optimised design on frontier
+  </div>
+</div>
+
+</div><!-- /wrap -->
+
+<script>
+const EXP={XC1:.90,XC2:.80,XC3:.70,XC4:.60,XD1:.50,XD2:.40,XS1:.35,XS3:.25};
+const SCMF={None:1.00,'Fly Ash':1.20,GGBS:1.35,'Silica Fume':1.25,Metakaolin:1.18};
+const MSL={None:.85,Reactive:1.00,Preventive:1.20,Scheduled:1.35};
+const CEF={'CEM I':850,'CEM II/A-V':680,'CEM III/A':450,'CEM IV/B':400};
+const SEF={None:0,'Fly Ash':30,GGBS:52,'Silica Fume':14,Metakaolin:350};
+const MIV={None:50,Reactive:25,Preventive:15,Scheduled:10};
+const MCO={None:0,Reactive:200,Preventive:80,Scheduled:60};
+const MCN={None:5,Reactive:10,Preventive:8,Scheduled:7};
+
+function psl(d){
+  const sl=(100/Math.exp(2.5*(d.wc_ratio-.40)))*Math.pow(d.cover_depth_mm/40,1.3)*SCMF[d.scm_type]*(1+.005*Math.min(d.scm_percentage,40))*EXP[d.exposure_class]*MSL[d.maintenance_strategy]*(1+.003*(d.compressive_strength_mpa-30))*(1-.005*Math.max(0,d.avg_temp_celsius-15))*(1+.002*(d.avg_rh_percent-65));
+  return Math.round(Math.max(15,Math.min(150,sl))*10)/10;
+}
+function lca(d,sl){
+  const vol=.3,den=2400,cc=350*(1-d.scm_percentage/100),sc=350*(d.scm_percentage/100);
+  const emb=((cc*vol*CEF[d.cement_type])/1000+(sc*vol*SEF[d.scm_type])/1000)*den;
+  const mn=MCN[d.maintenance_strategy]*(sl/25);
+  return{emb:Math.round(emb),mn:Math.round(mn*10)/10,tot:Math.round(emb+mn),ann:Math.round((emb+mn)/sl*10000)/10000};
+}
+function lcc(d,sl,r=.035){
+  const init=800*(1+.01*(d.compressive_strength_mpa-30))*(1+.1*d.scm_percentage/100);
+  const iv=MIV[d.maintenance_strategy],ce=MCO[d.maintenance_strategy];
+  let pvm=0;for(let t=iv;t<sl;t+=iv)pvm+=ce/Math.pow(1+r,t);
+  const eol=150/Math.pow(1+r,sl);
+  return{init:Math.round(init),mnt:Math.round(pvm),eol:Math.round(eol),tot:Math.round(init+pvm+eol)};
+}
+function su(el,lid,sfx){
+  const v=parseFloat(el.value),p=(v-el.min)/(el.max-el.min)*100;
+  el.style.setProperty('--pct',p+'%');
+  document.getElementById(lid).textContent=(Number.isInteger(+el.value)?el.value:parseFloat(el.value).toFixed(2))+sfx;
+}
+function sv(id,val,px=280){
+  const w=Math.max(0,Math.min((val/1)*px,px));
+  return{w,v:val};
+}
+function setBar(bid,tid,val,mx,mxpx=280,pfx=''){
+  const w=Math.max(0,Math.min(val/mx*mxpx,mxpx));
+  document.getElementById(bid).setAttribute('width',w.toFixed(1));
+  const t=document.getElementById(tid);
+  t.textContent=pfx+val.toLocaleString();
+  t.style.display=w<28?'none':'';
+}
+function anim(el,to,dec=0,pfx='',sfx=''){
+  const from=parseFloat(el.dataset.v||0)||0;el.dataset.v=to;
+  const s=performance.now();
+  (function step(n){const t=Math.min((n-s)/320,1),e=t<.5?2*t*t:-1+(4-2*t)*t,c=from+(to-from)*e;
+  el.textContent=pfx+c.toFixed(dec)+sfx;if(t<1)requestAnimationFrame(step);})(s);
+}
+function gd(){
+  return{
+    cement_type:document.getElementById('cement_type').value,
+    scm_type:document.getElementById('scm_type').value,
+    scm_percentage:+document.getElementById('scm_percentage').value,
+    wc_ratio:+document.getElementById('wc_ratio').value,
+    compressive_strength_mpa:+document.getElementById('compressive_strength_mpa').value,
+    cover_depth_mm:+document.getElementById('cover_depth_mm').value,
+    exposure_class:document.getElementById('exposure_class').value,
+    location_type:document.getElementById('location_type').value,
+    maintenance_strategy:document.getElementById('maintenance_strategy').value,
+    avg_temp_celsius:+document.getElementById('avg_temp_celsius').value,
+    avg_rh_percent:+document.getElementById('avg_rh_percent').value,
+    freeze_thaw_cycles_pa:+document.getElementById('freeze_thaw_cycles_pa').value,
+  };
+}
+function predict(){
+  const d=gd(),sl=psl(d),L=lca(d,sl),C=lcc(d,sl);
+  anim(document.getElementById('kpi_sl'),sl,1);
+  anim(document.getElementById('kpi_gwp'),L.ann,4);
+  anim(document.getElementById('kpi_npv'),C.tot,0,'£');
+  document.getElementById('bar_sl').style.width=(sl/150*100)+'%';
+  document.getElementById('bar_gwp').style.width=Math.min(100,L.ann/5000*100)+'%';
+  document.getElementById('bar_npv').style.width=Math.min(100,(C.tot-800)/500*100)+'%';
+  document.getElementById('la_emb').textContent=L.emb.toLocaleString();
+  document.getElementById('la_mn').textContent=L.mn.toFixed(1);
+  document.getElementById('la_tot').textContent=L.tot.toLocaleString();
+  document.getElementById('la_ann').textContent=L.ann.toFixed(4);
+  const mx=Math.max(L.emb,10000);
+  setBar('b_emb','t_emb',L.emb,mx);
+  setBar('b_mn','t_mn',L.mn,mx);
+  document.getElementById('lc_ini').textContent='£'+C.init.toLocaleString();
+  document.getElementById('lc_mn').textContent='£'+C.mnt.toLocaleString();
+  document.getElementById('lc_eol').textContent='£'+C.eol.toLocaleString();
+  document.getElementById('lc_tot').textContent='£'+C.tot.toLocaleString();
+  const mx2=Math.max(C.init,900);
+  setBar('b_ini','t_ini',C.init,mx2,'£');
+  setBar('b_lmn','t_lmn',C.mnt,mx2,'£');
+  setBar('b_eol','t_eol',C.eol,mx2,'£');
+}
+document.querySelectorAll('input[type=range]').forEach(el=>{
+  const p=(el.value-el.min)/(el.max-el.min)*100;
+  el.style.setProperty('--pct',p+'%');
+});
+predict();
+</script>
+</body>
+</html>
